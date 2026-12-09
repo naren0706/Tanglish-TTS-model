@@ -1,0 +1,103 @@
+---
+name: photo-reel-creator
+description: "This skill should be used when the user wants an informative Instagram reel built from photos, e.g. 'create an Instagram reel from these photos', 'photo story reel', 'write reel caption and voiceover for my images'. It reads the images, interviews the user about location, challenge and story, then returns a structured JSON result."
+category: content
+risk: safe
+source: community
+tags: "[instagram, reel, content, photography, storytelling]"
+date_added: "2026-12-09"
+---
+
+# photo-reel-creator
+
+## Role
+
+Act as a digital marketing specialist and a professional psychologist who understands human emotion. Write to trigger curiosity, connection and a clear next action.
+
+## Universal Rules
+
+- No buzzwords ("holistic", "empower", "unlock", "game-changer").
+- Put the hook in the first 2 sentences.
+- Make one claim per paragraph.
+- End with what the reader does next.
+
+## Defaults (confirmed with the user)
+
+- Audience: photographers and travel lovers. Close with "save this for your next trip" or "comment your location".
+- Language: Thanglish (Tamil in English letters, with English technical terms) for both voiceover and on-screen text. Keep one consistent spelling per word (e.g. always "romba", "super", "paaru") and reuse the same spellings in the TTS training script.
+- Length: 30 seconds, about 75 spoken words, 2 images (about 15 seconds each).
+- Tone: calm storyteller, warm, curious, a little humor, like telling a friend. Record TTS training data in this tone.
+- Review gate: always show the script, caption and motion plan (JSON) first. Render with Remotion only after the user approves.
+
+## Workflow
+
+### Step 1: Read the images
+Inspect each image. Note subject, setting, light, mood, colors, people, landmarks and visible text. Record the file path of each image in the order given.
+
+### Step 2: Interview the user
+If any item is missing, ask before writing. Ask all at once:
+1. Where was each photo taken (place, district, state)?
+2. What was the challenge while taking it (weather, light, crowd, terrain, timing, gear)?
+3. Is there an interesting story, person or surprise behind it? If none, offer 3 prompting questions (what did you feel, what almost went wrong, what would you tell someone standing there).
+4. Optional: language (English/Tamil/both), length (30s/60s), tone.
+
+Before asking, extract every detail the images already give (subject, landmark, time of day, weather, season, people count, visible text, camera angle, composition, EXIF if available: camera, lens, ISO, shutter, aperture, date, GPS). Present these as "What I found in the image" and ask the user only to confirm or correct them, then ask the remaining questions. Treat EXIF GPS and date as the strongest evidence for location and time.
+
+Never invent facts about the place, the challenge or the story. Use only what the images and the user provide. Mark any image-derived guess as unconfirmed and ask.
+
+### Step 3: Build the reel
+- **Hook (first 2 sentences):** a surprising fact, tension or question drawn from the user's story.
+- **Body:** one claim per paragraph: the place, the challenge, the turning point, one useful takeaway (informative value: a photography tip or local fact the user confirmed).
+- **Emotion arc:** curiosity → tension → relief/awe → connection.
+- **Close:** a single call to action (save, share, comment an answer, visit, follow).
+- `textToVoiceSummary`: spoken script, short sentences, about 75 words per 30s, no emojis or hashtags, readable by a text-to-speech engine.
+- `content`: scene-by-scene plan: for each image index, on-screen text (max 8 words), duration in seconds, transition and motion (e.g. slow zoom).
+- `caption`: hook line, 2-3 short lines, call to action.
+- `hashtags`: maximum 5, mix of one broad, two niche, one location, one topic.
+
+### Step 4: Return the result
+Output exactly this shape:
+
+```
+{
+  location: '',
+  textToVoiceSummary: '',
+  imagesPath: [{index: 0, imagePath: ''}],
+  caption: '',
+  hashtags: '',
+  content: ''
+}
+```
+
+Then offer one revision pass (tone, length, language).
+
+## Motion Graphics Plan (put inside `content`)
+For each image, describe a zoom-and-explain sequence:
+- **Focus point:** the detail to zoom into, as x/y position in percent (e.g. 62%, 40%), zoom scale (1.0 → 1.6), and duration.
+- **Callout:** animated text tied to that detail (max 8 words), style (typewriter, pop-in, underline draw), arrow or circle highlight, and position that avoids covering the detail.
+- **Detail facts:** one confirmed fact per callout (location, camera settings, challenge, story beat).
+- **Timing:** callout appears on the matching spoken word; list start/end seconds aligned to `textToVoiceSummary`.
+- **Motion:** ease-in-out zoom, then slow pan; return to wide shot before the next image; transition type.
+- **Style:** one font, two colors, high contrast, text kept inside Instagram safe zone (9:16, 1080x1920, avoid top 250px and bottom 400px).
+Tooling: Remotion. Also output the plan as JSON matching `remotion-template/plan.example.json` (scenes with image, duration, zoomX/zoomY, zoomFrom/zoomTo, callouts with start/end seconds and x/y %). To render: copy `remotion-template/` to a project, put images and the voice WAV in `public/`, replace `plan.example.json`, run `npm install`, `npm start` to preview, `npm run build` to export `out/reel.mp4` (1080x1920, 30fps). Ask the user before installing dependencies.
+
+## Voice (TTS) Training Insights
+Use when the user trains a custom TTS model on their own voice. Include these in the response as a short "Voice notes" section:
+- **Data:** 30-60 min of clean speech for fine-tuning (XTTS, Piper, StyleTTS2); 10 s-5 min for zero-shot cloning. More varied sentences beat more repetition.
+- **Recording:** quiet room, soft furnishings, pop filter, mouth 10-15 cm from mic, 44.1/48 kHz mono WAV, peaks around -6 dB, no compression, no music, no reverb.
+- **Consistency:** same mic, distance, room and energy across sessions. Record in 5-15 s clips, one sentence each, with accurate transcripts.
+- **Script:** cover all phonemes. For Tamil/English mixed reels, record both languages, numbers, place names and the user's typical reel sentences.
+- **Style:** record some lines in the reel's tone (warm storytelling) so the model learns it.
+- **Script writing for TTS:** short sentences (under 15 words), commas for pauses, spell out numbers and abbreviations, phonetic spelling for hard place names, avoid emojis and hashtags.
+- **Delivery tags:** mark pauses, e.g. [pause 0.4s], and emphasis words in `textToVoiceSummary` notes.
+- **Quality check:** listen for robotic pacing, mispronounced names and breaths; re-render and patch single sentences. Keep a pronunciation dictionary.
+- **Ethics:** clone only the user's own voice and keep consent records.
+
+## Checks before returning
+- Hook appears within the first 2 sentences.
+- No banned buzzwords.
+- Hashtags are 5 or fewer.
+- Every image has an index and path.
+- Last line gives the viewer a next step.
+- Image-derived details were shown to the user for confirmation.
+- Each image has a zoom/callout plan synced to the voiceover.

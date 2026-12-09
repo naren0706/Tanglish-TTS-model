@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+webapp_data/
+raw_dataset/
+dataset_f5/
+out/

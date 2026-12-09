@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice Studio</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<header><h1>Voice Studio</h1><p>Record &rarr; type what you said &rarr; clean &rarr; generate voiceover</p></header>
+<main>
+
+<section class="card">
+  <h2>1. Record</h2>
+  <div class="row">
+    <button id="prevS" class="ghost">&larr;</button>
+    <div id="scriptLine" class="scriptline">Pick a sentence from your script, or type your own below.</div>
+    <button id="nextS" class="ghost">&rarr;</button>
+  </div>
+  <label>What you spoke (must match exactly)</label>
+  <textarea id="said" rows="2" placeholder="Indha photo-va naan early morning-la eduthen."></textarea>
+  <div class="row">
+    <button id="recBtn" class="primary">&#9679; Start recording</button>
+    <span id="timer">0.0s</span>
+    <canvas id="meter" width="200" height="14"></canvas>
+  </div>
+  <audio id="preview" controls hidden></audio>
+  <div class="row">
+    <button id="saveBtn" disabled>Save clip</button>
+    <span id="recMsg" class="msg"></span>
+  </div>
+  <p class="hint">Quiet room, mic ~15 cm away, calm tone. Clips of 3&ndash;14 s work best.</p>
+</section>
+
+<section class="card">
+  <h2>2. Clips &amp; cleaning</h2>
+  <div class="row">
+    <button id="cleanAll" class="primary">Clean all clips</button>
+    <label class="inline"><input type="checkbox" id="denoise" checked> Noise reduction</label>
+    <span id="cleanMsg" class="msg"></span>
+  </div>
+  <table><thead><tr><th>Clip</th><th>Transcript</th><th>Raw</th><th>Clean</th><th></th></tr></thead>
+  <tbody id="clips"></tbody></table>
+</section>
+
+<section class="card">
+  <h2>3. Export for Google Colab training</h2>
+  <p class="hint">Packages all cleaned clips into <code>dataset_f5.zip</code>. Upload it to Google Drive at <code>MyDrive/tts/</code>, then run <code>notebooks/train_f5_colab.ipynb</code>.</p>
+  <div class="row">
+    <button id="exportBtn" class="primary">Export dataset_f5.zip</button>
+    <span id="exportMsg" class="msg"></span>
+    <a id="exportLink" hidden>Download zip</a>
+  </div>
+</section>
+
+<section class="card">
+  <h2>4. Generate voiceover (local, optional)</h2>
+  <label>Reference clip (must be cleaned; 8&ndash;12 s is ideal)</label>
+  <select id="refSel"></select>
+  <label>Script to speak (use <code>[pause 0.4s]</code> for pauses)</label>
+  <textarea id="genText" rows="5" placeholder="Indha photo-va paaru. [pause 0.4s] Save this for your next trip."></textarea>
+  <div class="row">
+    <button id="genBtn" class="primary">Generate</button>
+    <span id="genMsg" class="msg"></span>
+  </div>
+  <audio id="outAudio" controls hidden></audio>
+  <a id="outLink" hidden download>Download WAV</a>
+</section>
+
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body></html>

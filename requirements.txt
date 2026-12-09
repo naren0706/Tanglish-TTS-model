@@ -1,0 +1,19 @@
+# Core inference (IndicF5); its Hugging Face model code imports this package
+git+https://github.com/ai4bharat/IndicF5.git
+torch>=2.2.0
+torchaudio>=2.2.0
+transformers>=4.44.0
+accelerate>=0.33.0
+soundfile>=0.12.1
+numpy>=1.26.0
+scipy>=1.13.0
+
+# Audio quality preprocessing & local recording
+librosa>=0.10.2
+noisereduce>=3.0.2
+pyloudnorm>=0.1.1
+sounddevice>=0.4.6
+
+# Fine-tuning uses upstream F5-TTS in a separate Colab runtime (both packages are named f5_tts);
+# train_finetune.py prints the exact setup steps.
+flask>=3.0
