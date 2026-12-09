@@ -145,6 +145,24 @@ async function clean(name) {
 }
 $("cleanAll").onclick = () => clean(null);
 
+$("deleteAll").onclick = async () => {
+  if (!confirm("Delete ALL raw clips, cleaned clips, transcripts, exported zip, and generated audio?")) return;
+  $("deleteAll").disabled = true;
+  try {
+    const r = await fetch("/api/data", { method: "DELETE" });
+    const j = await r.json();
+    if (!r.ok) return msg($("cleanMsg"), j.error || "Delete failed", "err");
+    $("exportLink").hidden = true; $("exportMsg").textContent = "";
+    $("outAudio").hidden = true; $("outLink").hidden = true; $("genMsg").textContent = "";
+    msg($("cleanMsg"), "All data deleted.", "ok");
+    loadClips();
+  } catch (e) {
+    msg($("cleanMsg"), "Delete failed: " + e.message, "err");
+  } finally {
+    $("deleteAll").disabled = false;
+  }
+};
+
 // ---------- export for Colab ----------
 $("exportBtn").onclick = async () => {
   msg($("exportMsg"), "Packaging...");

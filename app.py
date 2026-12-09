@@ -122,6 +122,21 @@ def api_delete(name):
     return jsonify(ok=True)
 
 
+@app.delete("/api/data")
+def api_delete_all():
+    if job["state"] == "running":
+        return jsonify(error="A generation is currently running"), 409
+    deleted = 0
+    with lock:
+        for folder in (RAW, CLEAN, OUT):
+            for p in folder.glob("*.wav"):
+                p.unlink(missing_ok=True)
+                deleted += 1
+        (DATA / "dataset_f5.zip").unlink(missing_ok=True)
+        TRANSCRIPTS.unlink(missing_ok=True)
+    return jsonify(ok=True, deleted=deleted)
+
+
 @app.post("/api/clean")
 def api_clean():
     from prepare_audio import clean_audio_file

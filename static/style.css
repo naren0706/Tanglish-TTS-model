@@ -14,7 +14,7 @@ button{background:#2b3846;color:var(--ink);border:0;border-radius:8px;padding:9p
 button:hover:not(:disabled){filter:brightness(1.2)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.primary{background:var(--acc)}
-button.recording{background:var(--bad)}
+button.recording,button.danger{background:var(--bad)}
 button.ghost{padding:6px 12px}
 .scriptline{flex:1;background:#0a0f15;border-radius:8px;padding:12px;min-height:48px;font-size:1.1rem}
 .msg{color:var(--mute)}.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
