@@ -80,6 +80,126 @@ $("saveBtn").onclick = async () => {
   $("said").value = ""; $("recBtn").textContent = "● Start recording";
   if (lines.length) { idx = Math.min(idx + 1, lines.length - 1); showLine(); }
   loadClips();
+
+// ---------- ElevenLabs Studio ----------
+let elScriptStats = { lines: 0, chars: 0 };
+let elAudioUrl = null;
+
+function updateCharBadge() {
+  $("elCharBadge").textContent = `${$("elText").value.trim().length} chars`;
+}
+
+$("elLineSelect").onchange = () => {
+  $("elText").value = $("elLineSelect").value;
+  updateCharBadge();
+};
+$("elText").oninput = updateCharBadge;
+
+$("elCustomSettings").onchange = () => {
+  $("elSliders").hidden = !$("elCustomSettings").checked;
+};
+[["elStab", "elValStab"], ["elSim", "elValSim"], ["elStyle", "elValStyle"], ["elSpeed", "elValSpeed"]].forEach(([id, out]) => {
+  $(id).oninput = () => { $(out).textContent = Number($(id).value).toFixed(2); };
+});
+
+function getElPayload() {
+  const custom = $("elCustomSettings").checked;
+  return {
+    api_key: $("elApiKey").value.trim(),
+    voice_id: $("elVoiceId").value.trim(),
+    model_id: $("elModelId").value,
+    output_format: $("elFormat").value,
+    voice_settings: custom ? {
+      stability: Number($("elStab").value),
+      similarity_boost: Number($("elSim").value),
+      style: Number($("elStyle").value),
+      speed: Number($("elSpeed").value),
+      use_speaker_boost: true,
+    } : null,
+  };
+}
+
+fetch("/api/elevenlabs/config").then(r => r.json()).then(cfg => {
+  if (cfg.has_api_key) $("elKeyHint").textContent = `(from .env: ${cfg.api_key_hint})`;
+  if (cfg.voice_id) $("elVoiceId").value = cfg.voice_id;
+  if (cfg.model_id && [...$("elModelId").options].some(o => o.value === cfg.model_id)) {
+    $("elModelId").value = cfg.model_id;
+  }
+  elScriptStats = { lines: cfg.script_lines || 0, chars: cfg.script_chars || 0 };
+  $("elBatchInfo").textContent = `${elScriptStats.lines} lines (${elScriptStats.chars} total chars)`;
+});
+
+$("elPreviewBtn").onclick = async () => {
+  const text = $("elText").value.trim();
+  if (!text) return msg($("elPreviewMsg"), "Select or enter text first.", "err");
+  $("elPreviewBtn").disabled = true;
+  msg($("elPreviewMsg"), "Generating preview via ElevenLabs...");
+  try {
+    const r = await fetch("/api/elevenlabs/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), text }),
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return msg($("elPreviewMsg"), j.error || `HTTP ${r.status}`, "err");
+    }
+    const blob = await r.blob();
+    if (elAudioUrl) URL.revokeObjectURL(elAudioUrl);
+    elAudioUrl = URL.createObjectURL(blob);
+    $("elAudio").src = elAudioUrl;
+    $("elOutputBox").hidden = false;
+    $("elAudio").play().catch(() => {});
+    msg($("elPreviewMsg"), "Preview ready. Listen and adjust settings, or update dataset below.", "ok");
+  } catch (e) {
+    msg($("elPreviewMsg"), "Preview failed: " + e.message, "err");
+  } finally {
+    $("elPreviewBtn").disabled = false;
+  }
+};
+
+$("elBatchBtn").onclick = async () => {
+  const overwrite = $("elOverwrite").checked;
+  const modeNote = overwrite ? "regenerating and overwriting existing clips" : "skipping lines already in transcripts.txt";
+  if (!confirm(`Send all ${elScriptStats.lines} script lines (${elScriptStats.chars} chars) to ElevenLabs (${modeNote}) and update the training dataset?`)) return;
+
+  $("elBatchBtn").disabled = true;
+  $("elPreviewBtn").disabled = true;
+  msg($("elBatchMsg"), "Starting batch generation...");
+  try {
+    const r = await fetch("/api/elevenlabs/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), overwrite }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      return msg($("elBatchMsg"), j.error || "Failed to start batch", "err");
+    }
+    const poll = setInterval(async () => {
+      const s = await (await fetch("/api/elevenlabs/status")).json();
+      if (s.state === "running") {
+        msg($("elBatchMsg"), `${s.message} (generated: ${s.done}, skipped: ${s.skipped})`);
+        return;
+      }
+      clearInterval(poll);
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      if (s.state === "done") {
+        msg($("elBatchMsg"), s.message, "ok");
+        loadClips();
+      } else {
+        msg($("elBatchMsg"), s.message || "Batch failed", "err");
+      }
+    }, 1200);
+  } catch (e) {
+    $("elBatchBtn").disabled = false;
+    $("elPreviewBtn").disabled = false;
+    msg($("elBatchMsg"), "Batch failed: " + e.message, "err");
+  }
+};
 };
 
 // ---------- script sentences ----------
@@ -91,7 +211,20 @@ function showLine() {
 }
 $("prevS").onclick = () => { if (lines.length) { idx = Math.max(0, idx - 1); showLine(); } };
 $("nextS").onclick = () => { if (lines.length) { idx = Math.min(lines.length - 1, idx + 1); showLine(); } };
-fetch("/api/script").then(r => r.json()).then(l => { lines = l; showLine(); });
+fetch("/api/script").then(r => r.json()).then(l => {
+  lines = l;
+  showLine();
+  const sel = $("elLineSelect");
+  sel.innerHTML = "";
+  lines.forEach((line, i) => {
+    const label = `[${i + 1}] ${line.length > 85 ? line.slice(0, 85) + "..." : line}`;
+    sel.add(new Option(label, line));
+  });
+  if (lines.length) {
+    $("elText").value = lines[0];
+    $("elCharBadge").textContent = `${lines[0].length} chars`;
+  }
+});
 
 // ---------- clips table ----------
 async function loadClips() {
@@ -110,7 +243,127 @@ async function loadClips() {
       fetch("/api/text/" + c.name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: e.target.value }) });
     tr.querySelector("[data-clean]").onclick = () => clean(c.name);
     tr.querySelector("[data-del]").onclick = async () => {
-      if (confirm("Delete " + c.name + "?")) { await fetch("/api/clips/" + c.name, { method: "DELETE" }); loadClips(); }
+      if (confirm("Delete " + c.name + "?")) { await fetch("/api/clips/" + c.name, { method: "DELETE" }); loadClips();
+
+// ---------- ElevenLabs Studio ----------
+let elScriptStats = { lines: 0, chars: 0 };
+let elAudioUrl = null;
+
+function updateCharBadge() {
+  $("elCharBadge").textContent = `${$("elText").value.trim().length} chars`;
+}
+
+$("elLineSelect").onchange = () => {
+  $("elText").value = $("elLineSelect").value;
+  updateCharBadge();
+};
+$("elText").oninput = updateCharBadge;
+
+$("elCustomSettings").onchange = () => {
+  $("elSliders").hidden = !$("elCustomSettings").checked;
+};
+[["elStab", "elValStab"], ["elSim", "elValSim"], ["elStyle", "elValStyle"], ["elSpeed", "elValSpeed"]].forEach(([id, out]) => {
+  $(id).oninput = () => { $(out).textContent = Number($(id).value).toFixed(2); };
+});
+
+function getElPayload() {
+  const custom = $("elCustomSettings").checked;
+  return {
+    api_key: $("elApiKey").value.trim(),
+    voice_id: $("elVoiceId").value.trim(),
+    model_id: $("elModelId").value,
+    output_format: $("elFormat").value,
+    voice_settings: custom ? {
+      stability: Number($("elStab").value),
+      similarity_boost: Number($("elSim").value),
+      style: Number($("elStyle").value),
+      speed: Number($("elSpeed").value),
+      use_speaker_boost: true,
+    } : null,
+  };
+}
+
+fetch("/api/elevenlabs/config").then(r => r.json()).then(cfg => {
+  if (cfg.has_api_key) $("elKeyHint").textContent = `(from .env: ${cfg.api_key_hint})`;
+  if (cfg.voice_id) $("elVoiceId").value = cfg.voice_id;
+  if (cfg.model_id && [...$("elModelId").options].some(o => o.value === cfg.model_id)) {
+    $("elModelId").value = cfg.model_id;
+  }
+  elScriptStats = { lines: cfg.script_lines || 0, chars: cfg.script_chars || 0 };
+  $("elBatchInfo").textContent = `${elScriptStats.lines} lines (${elScriptStats.chars} total chars)`;
+});
+
+$("elPreviewBtn").onclick = async () => {
+  const text = $("elText").value.trim();
+  if (!text) return msg($("elPreviewMsg"), "Select or enter text first.", "err");
+  $("elPreviewBtn").disabled = true;
+  msg($("elPreviewMsg"), "Generating preview via ElevenLabs...");
+  try {
+    const r = await fetch("/api/elevenlabs/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), text }),
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return msg($("elPreviewMsg"), j.error || `HTTP ${r.status}`, "err");
+    }
+    const blob = await r.blob();
+    if (elAudioUrl) URL.revokeObjectURL(elAudioUrl);
+    elAudioUrl = URL.createObjectURL(blob);
+    $("elAudio").src = elAudioUrl;
+    $("elOutputBox").hidden = false;
+    $("elAudio").play().catch(() => {});
+    msg($("elPreviewMsg"), "Preview ready. Listen and adjust settings, or update dataset below.", "ok");
+  } catch (e) {
+    msg($("elPreviewMsg"), "Preview failed: " + e.message, "err");
+  } finally {
+    $("elPreviewBtn").disabled = false;
+  }
+};
+
+$("elBatchBtn").onclick = async () => {
+  const overwrite = $("elOverwrite").checked;
+  const modeNote = overwrite ? "regenerating and overwriting existing clips" : "skipping lines already in transcripts.txt";
+  if (!confirm(`Send all ${elScriptStats.lines} script lines (${elScriptStats.chars} chars) to ElevenLabs (${modeNote}) and update the training dataset?`)) return;
+
+  $("elBatchBtn").disabled = true;
+  $("elPreviewBtn").disabled = true;
+  msg($("elBatchMsg"), "Starting batch generation...");
+  try {
+    const r = await fetch("/api/elevenlabs/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), overwrite }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      return msg($("elBatchMsg"), j.error || "Failed to start batch", "err");
+    }
+    const poll = setInterval(async () => {
+      const s = await (await fetch("/api/elevenlabs/status")).json();
+      if (s.state === "running") {
+        msg($("elBatchMsg"), `${s.message} (generated: ${s.done}, skipped: ${s.skipped})`);
+        return;
+      }
+      clearInterval(poll);
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      if (s.state === "done") {
+        msg($("elBatchMsg"), s.message, "ok");
+        loadClips();
+      } else {
+        msg($("elBatchMsg"), s.message || "Batch failed", "err");
+      }
+    }, 1200);
+  } catch (e) {
+    $("elBatchBtn").disabled = false;
+    $("elPreviewBtn").disabled = false;
+    msg($("elBatchMsg"), "Batch failed: " + e.message, "err");
+  }
+}; }
     };
     tb.appendChild(tr);
     if (c.clean) sel.add(new Option(`${c.name} - ${c.text.slice(0, 50)}`, c.name));
@@ -137,6 +390,126 @@ async function clean(name) {
       msg($("cleanMsg"), `Cleaned ${j.cleaned.length} clip(s)`, "ok");
     }
     loadClips();
+
+// ---------- ElevenLabs Studio ----------
+let elScriptStats = { lines: 0, chars: 0 };
+let elAudioUrl = null;
+
+function updateCharBadge() {
+  $("elCharBadge").textContent = `${$("elText").value.trim().length} chars`;
+}
+
+$("elLineSelect").onchange = () => {
+  $("elText").value = $("elLineSelect").value;
+  updateCharBadge();
+};
+$("elText").oninput = updateCharBadge;
+
+$("elCustomSettings").onchange = () => {
+  $("elSliders").hidden = !$("elCustomSettings").checked;
+};
+[["elStab", "elValStab"], ["elSim", "elValSim"], ["elStyle", "elValStyle"], ["elSpeed", "elValSpeed"]].forEach(([id, out]) => {
+  $(id).oninput = () => { $(out).textContent = Number($(id).value).toFixed(2); };
+});
+
+function getElPayload() {
+  const custom = $("elCustomSettings").checked;
+  return {
+    api_key: $("elApiKey").value.trim(),
+    voice_id: $("elVoiceId").value.trim(),
+    model_id: $("elModelId").value,
+    output_format: $("elFormat").value,
+    voice_settings: custom ? {
+      stability: Number($("elStab").value),
+      similarity_boost: Number($("elSim").value),
+      style: Number($("elStyle").value),
+      speed: Number($("elSpeed").value),
+      use_speaker_boost: true,
+    } : null,
+  };
+}
+
+fetch("/api/elevenlabs/config").then(r => r.json()).then(cfg => {
+  if (cfg.has_api_key) $("elKeyHint").textContent = `(from .env: ${cfg.api_key_hint})`;
+  if (cfg.voice_id) $("elVoiceId").value = cfg.voice_id;
+  if (cfg.model_id && [...$("elModelId").options].some(o => o.value === cfg.model_id)) {
+    $("elModelId").value = cfg.model_id;
+  }
+  elScriptStats = { lines: cfg.script_lines || 0, chars: cfg.script_chars || 0 };
+  $("elBatchInfo").textContent = `${elScriptStats.lines} lines (${elScriptStats.chars} total chars)`;
+});
+
+$("elPreviewBtn").onclick = async () => {
+  const text = $("elText").value.trim();
+  if (!text) return msg($("elPreviewMsg"), "Select or enter text first.", "err");
+  $("elPreviewBtn").disabled = true;
+  msg($("elPreviewMsg"), "Generating preview via ElevenLabs...");
+  try {
+    const r = await fetch("/api/elevenlabs/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), text }),
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return msg($("elPreviewMsg"), j.error || `HTTP ${r.status}`, "err");
+    }
+    const blob = await r.blob();
+    if (elAudioUrl) URL.revokeObjectURL(elAudioUrl);
+    elAudioUrl = URL.createObjectURL(blob);
+    $("elAudio").src = elAudioUrl;
+    $("elOutputBox").hidden = false;
+    $("elAudio").play().catch(() => {});
+    msg($("elPreviewMsg"), "Preview ready. Listen and adjust settings, or update dataset below.", "ok");
+  } catch (e) {
+    msg($("elPreviewMsg"), "Preview failed: " + e.message, "err");
+  } finally {
+    $("elPreviewBtn").disabled = false;
+  }
+};
+
+$("elBatchBtn").onclick = async () => {
+  const overwrite = $("elOverwrite").checked;
+  const modeNote = overwrite ? "regenerating and overwriting existing clips" : "skipping lines already in transcripts.txt";
+  if (!confirm(`Send all ${elScriptStats.lines} script lines (${elScriptStats.chars} chars) to ElevenLabs (${modeNote}) and update the training dataset?`)) return;
+
+  $("elBatchBtn").disabled = true;
+  $("elPreviewBtn").disabled = true;
+  msg($("elBatchMsg"), "Starting batch generation...");
+  try {
+    const r = await fetch("/api/elevenlabs/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), overwrite }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      return msg($("elBatchMsg"), j.error || "Failed to start batch", "err");
+    }
+    const poll = setInterval(async () => {
+      const s = await (await fetch("/api/elevenlabs/status")).json();
+      if (s.state === "running") {
+        msg($("elBatchMsg"), `${s.message} (generated: ${s.done}, skipped: ${s.skipped})`);
+        return;
+      }
+      clearInterval(poll);
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      if (s.state === "done") {
+        msg($("elBatchMsg"), s.message, "ok");
+        loadClips();
+      } else {
+        msg($("elBatchMsg"), s.message || "Batch failed", "err");
+      }
+    }, 1200);
+  } catch (e) {
+    $("elBatchBtn").disabled = false;
+    $("elPreviewBtn").disabled = false;
+    msg($("elBatchMsg"), "Batch failed: " + e.message, "err");
+  }
+};
   } catch (e) {
     msg($("cleanMsg"), "Clean failed: " + e.message, "err");
   } finally {
@@ -156,6 +529,126 @@ $("deleteAll").onclick = async () => {
     $("outAudio").hidden = true; $("outLink").hidden = true; $("genMsg").textContent = "";
     msg($("cleanMsg"), "All data deleted.", "ok");
     loadClips();
+
+// ---------- ElevenLabs Studio ----------
+let elScriptStats = { lines: 0, chars: 0 };
+let elAudioUrl = null;
+
+function updateCharBadge() {
+  $("elCharBadge").textContent = `${$("elText").value.trim().length} chars`;
+}
+
+$("elLineSelect").onchange = () => {
+  $("elText").value = $("elLineSelect").value;
+  updateCharBadge();
+};
+$("elText").oninput = updateCharBadge;
+
+$("elCustomSettings").onchange = () => {
+  $("elSliders").hidden = !$("elCustomSettings").checked;
+};
+[["elStab", "elValStab"], ["elSim", "elValSim"], ["elStyle", "elValStyle"], ["elSpeed", "elValSpeed"]].forEach(([id, out]) => {
+  $(id).oninput = () => { $(out).textContent = Number($(id).value).toFixed(2); };
+});
+
+function getElPayload() {
+  const custom = $("elCustomSettings").checked;
+  return {
+    api_key: $("elApiKey").value.trim(),
+    voice_id: $("elVoiceId").value.trim(),
+    model_id: $("elModelId").value,
+    output_format: $("elFormat").value,
+    voice_settings: custom ? {
+      stability: Number($("elStab").value),
+      similarity_boost: Number($("elSim").value),
+      style: Number($("elStyle").value),
+      speed: Number($("elSpeed").value),
+      use_speaker_boost: true,
+    } : null,
+  };
+}
+
+fetch("/api/elevenlabs/config").then(r => r.json()).then(cfg => {
+  if (cfg.has_api_key) $("elKeyHint").textContent = `(from .env: ${cfg.api_key_hint})`;
+  if (cfg.voice_id) $("elVoiceId").value = cfg.voice_id;
+  if (cfg.model_id && [...$("elModelId").options].some(o => o.value === cfg.model_id)) {
+    $("elModelId").value = cfg.model_id;
+  }
+  elScriptStats = { lines: cfg.script_lines || 0, chars: cfg.script_chars || 0 };
+  $("elBatchInfo").textContent = `${elScriptStats.lines} lines (${elScriptStats.chars} total chars)`;
+});
+
+$("elPreviewBtn").onclick = async () => {
+  const text = $("elText").value.trim();
+  if (!text) return msg($("elPreviewMsg"), "Select or enter text first.", "err");
+  $("elPreviewBtn").disabled = true;
+  msg($("elPreviewMsg"), "Generating preview via ElevenLabs...");
+  try {
+    const r = await fetch("/api/elevenlabs/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), text }),
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return msg($("elPreviewMsg"), j.error || `HTTP ${r.status}`, "err");
+    }
+    const blob = await r.blob();
+    if (elAudioUrl) URL.revokeObjectURL(elAudioUrl);
+    elAudioUrl = URL.createObjectURL(blob);
+    $("elAudio").src = elAudioUrl;
+    $("elOutputBox").hidden = false;
+    $("elAudio").play().catch(() => {});
+    msg($("elPreviewMsg"), "Preview ready. Listen and adjust settings, or update dataset below.", "ok");
+  } catch (e) {
+    msg($("elPreviewMsg"), "Preview failed: " + e.message, "err");
+  } finally {
+    $("elPreviewBtn").disabled = false;
+  }
+};
+
+$("elBatchBtn").onclick = async () => {
+  const overwrite = $("elOverwrite").checked;
+  const modeNote = overwrite ? "regenerating and overwriting existing clips" : "skipping lines already in transcripts.txt";
+  if (!confirm(`Send all ${elScriptStats.lines} script lines (${elScriptStats.chars} chars) to ElevenLabs (${modeNote}) and update the training dataset?`)) return;
+
+  $("elBatchBtn").disabled = true;
+  $("elPreviewBtn").disabled = true;
+  msg($("elBatchMsg"), "Starting batch generation...");
+  try {
+    const r = await fetch("/api/elevenlabs/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), overwrite }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      return msg($("elBatchMsg"), j.error || "Failed to start batch", "err");
+    }
+    const poll = setInterval(async () => {
+      const s = await (await fetch("/api/elevenlabs/status")).json();
+      if (s.state === "running") {
+        msg($("elBatchMsg"), `${s.message} (generated: ${s.done}, skipped: ${s.skipped})`);
+        return;
+      }
+      clearInterval(poll);
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      if (s.state === "done") {
+        msg($("elBatchMsg"), s.message, "ok");
+        loadClips();
+      } else {
+        msg($("elBatchMsg"), s.message || "Batch failed", "err");
+      }
+    }, 1200);
+  } catch (e) {
+    $("elBatchBtn").disabled = false;
+    $("elPreviewBtn").disabled = false;
+    msg($("elBatchMsg"), "Batch failed: " + e.message, "err");
+  }
+};
   } catch (e) {
     msg($("cleanMsg"), "Delete failed: " + e.message, "err");
   } finally {
@@ -197,3 +690,123 @@ $("genBtn").onclick = async () => {
 };
 
 loadClips();
+
+// ---------- ElevenLabs Studio ----------
+let elScriptStats = { lines: 0, chars: 0 };
+let elAudioUrl = null;
+
+function updateCharBadge() {
+  $("elCharBadge").textContent = `${$("elText").value.trim().length} chars`;
+}
+
+$("elLineSelect").onchange = () => {
+  $("elText").value = $("elLineSelect").value;
+  updateCharBadge();
+};
+$("elText").oninput = updateCharBadge;
+
+$("elCustomSettings").onchange = () => {
+  $("elSliders").hidden = !$("elCustomSettings").checked;
+};
+[["elStab", "elValStab"], ["elSim", "elValSim"], ["elStyle", "elValStyle"], ["elSpeed", "elValSpeed"]].forEach(([id, out]) => {
+  $(id).oninput = () => { $(out).textContent = Number($(id).value).toFixed(2); };
+});
+
+function getElPayload() {
+  const custom = $("elCustomSettings").checked;
+  return {
+    api_key: $("elApiKey").value.trim(),
+    voice_id: $("elVoiceId").value.trim(),
+    model_id: $("elModelId").value,
+    output_format: $("elFormat").value,
+    voice_settings: custom ? {
+      stability: Number($("elStab").value),
+      similarity_boost: Number($("elSim").value),
+      style: Number($("elStyle").value),
+      speed: Number($("elSpeed").value),
+      use_speaker_boost: true,
+    } : null,
+  };
+}
+
+fetch("/api/elevenlabs/config").then(r => r.json()).then(cfg => {
+  if (cfg.has_api_key) $("elKeyHint").textContent = `(from .env: ${cfg.api_key_hint})`;
+  if (cfg.voice_id) $("elVoiceId").value = cfg.voice_id;
+  if (cfg.model_id && [...$("elModelId").options].some(o => o.value === cfg.model_id)) {
+    $("elModelId").value = cfg.model_id;
+  }
+  elScriptStats = { lines: cfg.script_lines || 0, chars: cfg.script_chars || 0 };
+  $("elBatchInfo").textContent = `${elScriptStats.lines} lines (${elScriptStats.chars} total chars)`;
+});
+
+$("elPreviewBtn").onclick = async () => {
+  const text = $("elText").value.trim();
+  if (!text) return msg($("elPreviewMsg"), "Select or enter text first.", "err");
+  $("elPreviewBtn").disabled = true;
+  msg($("elPreviewMsg"), "Generating preview via ElevenLabs...");
+  try {
+    const r = await fetch("/api/elevenlabs/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), text }),
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      return msg($("elPreviewMsg"), j.error || `HTTP ${r.status}`, "err");
+    }
+    const blob = await r.blob();
+    if (elAudioUrl) URL.revokeObjectURL(elAudioUrl);
+    elAudioUrl = URL.createObjectURL(blob);
+    $("elAudio").src = elAudioUrl;
+    $("elOutputBox").hidden = false;
+    $("elAudio").play().catch(() => {});
+    msg($("elPreviewMsg"), "Preview ready. Listen and adjust settings, or update dataset below.", "ok");
+  } catch (e) {
+    msg($("elPreviewMsg"), "Preview failed: " + e.message, "err");
+  } finally {
+    $("elPreviewBtn").disabled = false;
+  }
+};
+
+$("elBatchBtn").onclick = async () => {
+  const overwrite = $("elOverwrite").checked;
+  const modeNote = overwrite ? "regenerating and overwriting existing clips" : "skipping lines already in transcripts.txt";
+  if (!confirm(`Send all ${elScriptStats.lines} script lines (${elScriptStats.chars} chars) to ElevenLabs (${modeNote}) and update the training dataset?`)) return;
+
+  $("elBatchBtn").disabled = true;
+  $("elPreviewBtn").disabled = true;
+  msg($("elBatchMsg"), "Starting batch generation...");
+  try {
+    const r = await fetch("/api/elevenlabs/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...getElPayload(), overwrite }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      return msg($("elBatchMsg"), j.error || "Failed to start batch", "err");
+    }
+    const poll = setInterval(async () => {
+      const s = await (await fetch("/api/elevenlabs/status")).json();
+      if (s.state === "running") {
+        msg($("elBatchMsg"), `${s.message} (generated: ${s.done}, skipped: ${s.skipped})`);
+        return;
+      }
+      clearInterval(poll);
+      $("elBatchBtn").disabled = false;
+      $("elPreviewBtn").disabled = false;
+      if (s.state === "done") {
+        msg($("elBatchMsg"), s.message, "ok");
+        loadClips();
+      } else {
+        msg($("elBatchMsg"), s.message || "Batch failed", "err");
+      }
+    }, 1200);
+  } catch (e) {
+    $("elBatchBtn").disabled = false;
+    $("elPreviewBtn").disabled = false;
+    msg($("elBatchMsg"), "Batch failed: " + e.message, "err");
+  }
+};

@@ -8,7 +8,13 @@ main{max-width:900px;margin:0 auto;padding:0 16px 40px}
 .card h2{margin-top:0}
 label{display:block;margin:12px 0 4px;color:var(--mute);font-size:.9rem}
 label.inline{display:inline-flex;gap:6px;align-items:center;margin:0}
-textarea,select{width:100%;background:#0a0f15;color:var(--ink);border:1px solid #2b3846;border-radius:8px;padding:10px;font:inherit}
+input[type="text"],input[type="password"],textarea,select{width:100%;background:#0a0f15;color:var(--ink);border:1px solid #2b3846;border-radius:8px;padding:10px;font:inherit}
+input[type="range"]{width:100%;accent-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.sliders{margin-top:10px;padding:12px;border:1px solid #243140;border-radius:8px;background:#0a0f15}
+.sliders[hidden]{display:none}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.8rem;background:#0a0f15;border:1px solid #2b3846;color:var(--mute)}
+button.ok{background:#16a34a}
 .row{display:flex;gap:12px;align-items:center;margin:12px 0;flex-wrap:wrap}
 button{background:#2b3846;color:var(--ink);border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
 button:hover:not(:disabled){filter:brightness(1.2)}

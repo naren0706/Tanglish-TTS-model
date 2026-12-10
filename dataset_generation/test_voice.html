@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElevenLabs Voice Tester (Credit Guard)</title>
+  <style>
+    :root {
+      --bg: #0f1720;
+      --card: #18222d;
+      --panel: #0a0f15;
+      --border: #2b3846;
+      --ink: #e6edf3;
+      --mute: #8b98a5;
+      --acc: #3b82f6;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      padding: 22px 16px 10px;
+      text-align: center;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    header p { color: var(--mute); margin: 6px 0 0; font-size: 0.95rem; }
+    main {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 12px 16px 48px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid #22303f;
+      border-radius: 12px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    label {
+      display: block;
+      margin: 10px 0 4px;
+      color: var(--mute);
+      font-size: 0.86rem;
+    }
+    label.inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    input[type="text"],
+    input[type="password"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font: inherit;
+    }
+    textarea { resize: vertical; min-height: 82px; }
+    input[type="range"] { width: 100%; accent-color: var(--acc); }
+    .input-group {
+      display: flex;
+      gap: 8px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    button, .file-btn {
+      background: var(--border);
+      color: var(--ink);
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 15px;
+      font: inherit;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    button:hover:not(:disabled), .file-btn:hover { filter: brightness(1.18); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--acc); font-weight: 600; }
+    button.ok { background: #16a34a; }
+    button.small, .file-btn.small { padding: 5px 10px; font-size: 0.82rem; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+    .badge.ok { border-color: #166534; color: #86efac; }
+    .badge.warn { border-color: #92400e; color: #fcd34d; }
+    .badge.acc { border-color: #1d4ed8; color: #93c5fd; }
+    .hint { color: var(--mute); font-size: 0.83rem; margin: 6px 0 0; }
+    .status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .status.show { display: block; }
+    .status.ok { border-color: #166534; color: #86efac; }
+    .status.warn { border-color: #92400e; color: #fcd34d; }
+    .status.err { border-color: #991b1b; color: #fca5a5; }
+    .sliders-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .sliders-box.hidden { display: none; }
+    .pills { display: inline-flex; gap: 6px; margin-left: 8px; }
+    .pill {
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .take-item {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 10px;
+    }
+    .take-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.83rem;
+      color: var(--mute);
+      margin-bottom: 6px;
+    }
+    .take-text { font-size: 0.95rem; margin-bottom: 8px; color: var(--ink); }
+    .take-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .take-controls audio { flex: 1; min-width: 220px; height: 36px; }
+    pre.cli {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      margin: 8px 0 0;
+      color: #93c5fd;
+    }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ElevenLabs Voice &amp; Thanglish Tester</h1>
+    <p>Test 1 short sentence first, compare models/settings side-by-side, and prevent accidental duplicate credit burn.</p>
+  </header>
+
+  <main>
+    <!-- 1. CREDENTIALS & MODEL -->
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Credentials &amp; Model</h2>
+        <div>
+          <label class="file-btn small" title="Load ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL_ID from your .env file">
+            Load .env file
+            <input type="file" id="envFileInput" accept=".env,.example,text/plain" />
+          </label>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label for="apiKey">ElevenLabs API Key (<code>xi-api-key</code>)</label>
+          <div class="input-group">
+            <input type="password" id="apiKey" placeholder="sk_..." autocomplete="off" />
+            <button type="button" class="small" id="toggleKeyBtn">Show</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="voiceId">Cloned Voice ID</label>
+          <input type="text" id="voiceId" placeholder="e.g. JBFqnCBsd6RMkjVDRZzb" />
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label for="modelSelect">Model ID</label>
+          <select id="modelSelect">
+            <option value="eleven_v4" selected>eleven_v4 (Eleven v4 - High Quality)</option>
+            <option value="eleven_v4_turbo">eleven_v4_turbo (Eleven v4 Turbo - Low Latency)</option>
+            <option value="eleven_v3">eleven_v3 (Eleven v3)</option>
+            <option value="eleven_multilingual_v2">eleven_multilingual_v2 (Multilingual v2)</option>
+            <option value="eleven_flash_v2_5">eleven_flash_v2_5 (Flash v2.5 - 50% cheaper)</option>
+            <option value="__custom__">Custom model_id...</option>
+          </select>
+          <input type="text" id="customModelId" placeholder="Enter custom model_id" style="margin-top:6px;display:none;" />
+        </div>
+
+        <div>
+          <label for="outputFormat">Output Format</label>
+          <select id="outputFormat">
+            <option value="mp3_44100_128" selected>mp3_44100_128 (All plans - Default)</option>
+            <option value="mp3_44100_192">mp3_44100_192 (Creator+ tier)</option>
+            <option value="mp3_22050_32">mp3_22050_32 (Low bandwidth)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:14px;">
+        <label class="inline">
+          <input type="checkbox" id="useCustomSettings" />
+          Override saved Voice Lab settings (Stability / Similarity / Speed)
+        </label>
+      </div>
+      <p class="hint" id="settingsHint">Using the default settings saved on your cloned voice in ElevenLabs (safest across v3/v4).</p>
+
+      <div id="slidersBox" class="sliders-box hidden">
+        <div class="grid">
+          <div>
+            <label>
+              Stability: <strong id="valStability">0.50</strong>
+              <span class="pills">
+                <span class="pill" data-stab="0.0">0.0 Creative</span>
+                <span class="pill" data-stab="0.5">0.5 Natural</span>
+                <span class="pill" data-stab="1.0">1.0 Robust</span>
+              </span>
+            </label>
+            <input type="range" id="stability" min="0" max="1" step="0.05" value="0.50" />
+          </div>
+
+          <div>
+            <label>Similarity Boost: <strong id="valSimilarity">0.75</strong></label>
+            <input type="range" id="similarity" min="0" max="1" step="0.05" value="0.75" />
+          </div>
+
+          <div>
+            <label>Style Exaggeration: <strong id="valStyle">0.00</strong></label>
+            <input type="range" id="style" min="0" max="1" step="0.05" value="0.00" />
+          </div>
+
+          <div>
+            <label>Speed: <strong id="valSpeed">1.00</strong></label>
+            <input type="range" id="speed" min="0.7" max="1.2" step="0.05" value="1.00" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TEST LINE & CREDIT GUARD -->
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Test Script Line</h2>
+        <div class="row" style="margin:0;">
+          <span class="badge acc" id="charBadge">38 chars to bill</span>
+          <span class="badge ok" id="sessionBadge">Session spent: 0 chars</span>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:4px;margin-bottom:8px;">
+        <select id="presetSelect" style="flex:1;min-width:240px;">
+          <option value="Indha photo-va paaru, super-aa irukku.">[38 chars - Tiny credit-saver test] Indha photo-va paaru, super-aa irukku.</option>
+          <option value="Indha photo-va paaru, morning five thirty-kku Ooty-la fog romba thick-aa irundhadhu, aana oru minute-la whole frame magic maadhiri maariduchu.">[Line 1 - 141 chars] Indha photo-va paaru, morning five thirty-kku Ooty-la...</option>
+          <option value="Oru nalla travel photo edukka expensive camera theva illa, correct light-um konjam patience-um irundhaale podhum, phone-laye super-aa varum.">[Line 7 - 140 chars] Oru nalla travel photo edukka expensive camera...</option>
+          <option value="Pondicherry white town streets-la morning seven o'clock-kku munnadi ponaa, crowd-e irukkaadhu, yellow walls-la soft sunlight super-aa vizhum.">[Line 10 - 141 chars] Pondicherry white town streets-la morning...</option>
+          <option value="Indha travel reel-a unga next trip-kku save panni vechukkonga, illana andha place name marandhudum.">[Line 31 - 99 chars] Indha travel reel-a unga next trip-kku save...</option>
+        </select>
+        <label class="file-btn small" title="Load all 180 lines from data/recording_script.txt into the dropdown">
+          Load recording_script.txt
+          <input type="file" id="scriptFileInput" accept=".txt,text/plain" />
+        </label>
+      </div>
+
+      <label for="testText">Text to synthesize (edit freely)</label>
+      <textarea id="testText">Indha photo-va paaru, super-aa irukku.</textarea>
+
+      <div class="row">
+        <button type="button" class="primary" id="generateBtn">Generate &amp; Play</button>
+        <button type="button" id="forceNewBtn" style="display:none;" title="Bypass duplicate guard and spend credits for a new random take">Force New Take</button>
+      </div>
+      <p class="hint">Duplicate Guard is active: clicking Generate twice with the exact same text + model + settings replays cached audio for <strong>0 credits</strong>.</p>
+
+      <div id="statusBox" class="status"></div>
+    </section>
+
+    <!-- 3. GENERATED TAKES (COMPARE & DOWNLOAD) -->
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Session Takes (Compare Without Re-Spending)</h2>
+        <span class="hint" id="takesCount">0 takes yet</span>
+      </div>
+      <div id="takesList">
+        <p class="hint">Generated clips will appear here so you can compare models and download 24 kHz mono WAVs.</p>
+      </div>
+    </section>
+
+    <!-- 4. READY-TO-RUN BATCH COMMAND -->
+    <section class="card">
+      <div class="card-head">
+        <h2>4. Matching Batch Command</h2>
+        <button type="button" class="small" id="copyCmdBtn">Copy Command</button>
+      </div>
+      <p class="hint">Once you like how a take sounds above, run this command in PowerShell to use the exact same model &amp; settings:</p>
+      <pre class="cli" id="cliPreview"></pre>
+    </section>
+  </main>
+
+  <script>
+    const els = {
+      apiKey: document.getElementById("apiKey"),
+      toggleKeyBtn: document.getElementById("toggleKeyBtn"),
+      envFileInput: document.getElementById("envFileInput"),
+      voiceId: document.getElementById("voiceId"),
+      modelSelect: document.getElementById("modelSelect"),
+      customModelId: document.getElementById("customModelId"),
+      outputFormat: document.getElementById("outputFormat"),
+      useCustomSettings: document.getElementById("useCustomSettings"),
+      settingsHint: document.getElementById("settingsHint"),
+      slidersBox: document.getElementById("slidersBox"),
+      stability: document.getElementById("stability"),
+      similarity: document.getElementById("similarity"),
+      style: document.getElementById("style"),
+      speed: document.getElementById("speed"),
+      valStability: document.getElementById("valStability"),
+      valSimilarity: document.getElementById("valSimilarity"),
+      valStyle: document.getElementById("valStyle"),
+      valSpeed: document.getElementById("valSpeed"),
+      presetSelect: document.getElementById("presetSelect"),
+      scriptFileInput: document.getElementById("scriptFileInput"),
+      testText: document.getElementById("testText"),
+      charBadge: document.getElementById("charBadge"),
+      sessionBadge: document.getElementById("sessionBadge"),
+      generateBtn: document.getElementById("generateBtn"),
+      forceNewBtn: document.getElementById("forceNewBtn"),
+      statusBox: document.getElementById("statusBox"),
+      takesCount: document.getElementById("takesCount"),
+      takesList: document.getElementById("takesList"),
+      cliPreview: document.getElementById("cliPreview"),
+      copyCmdBtn: document.getElementById("copyCmdBtn"),
+    };
+
+    let sessionCharsSpent = 0;
+    let takeCounter = 0;
+    const takeCache = new Map(); // signature -> take object
+
+    // Restore non-secret fields from localStorage, API key from sessionStorage only
+    function restoreSaved() {
+      const savedKey = sessionStorage.getItem("el_test_api_key");
+      if (savedKey) els.apiKey.value = savedKey;
+      const savedVoice = localStorage.getItem("el_test_voice_id");
+      if (savedVoice) els.voiceId.value = savedVoice;
+      const savedModel = localStorage.getItem("el_test_model_id");
+      if (savedModel) {
+        const hasOpt = [...els.modelSelect.options].some(o => o.value === savedModel);
+        if (hasOpt) {
+          els.modelSelect.value = savedModel;
+        } else {
+          els.modelSelect.value = "__custom__";
+          els.customModelId.value = savedModel;
+          els.customModelId.style.display = "block";
+        }
+      }
+    }
+
+    function getActiveModelId() {
+      return els.modelSelect.value === "__custom__"
+        ? els.customModelId.value.trim()
+        : els.modelSelect.value;
+    }
+
+    function getVoiceSettings() {
+      if (!els.useCustomSettings.checked) return null;
+      return {
+        stability: parseFloat(els.stability.value),
+        similarity_boost: parseFloat(els.similarity.value),
+        style: parseFloat(els.style.value),
+        use_speaker_boost: true,
+        speed: parseFloat(els.speed.value),
+      };
+    }
+
+    function buildSignature() {
+      return JSON.stringify({
+        voiceId: els.voiceId.value.trim(),
+        modelId: getActiveModelId(),
+        format: els.outputFormat.value,
+        settings: getVoiceSettings(),
+        text: els.testText.value.trim(),
+      });
+    }
+
+    function updateCharCounter() {
+      const len = els.testText.value.trim().length;
+      const cached = takeCache.has(buildSignature());
+      if (cached) {
+        els.charBadge.textContent = `${len} chars (Cached - 0 credits)`;
+        els.charBadge.className = "badge ok";
+        els.forceNewBtn.style.display = "inline-flex";
+        els.forceNewBtn.textContent = `Force New Take (${len} chars)`;
+      } else {
+        els.charBadge.textContent = `${len} chars to bill`;
+        els.charBadge.className = len > 220 ? "badge warn" : "badge acc";
+        els.forceNewBtn.style.display = "none";
+      }
+      updateCliPreview();
+    }
+
+    function updateCliPreview() {
+      const model = getActiveModelId() || "eleven_v4";
+      const fmt = els.outputFormat.value;
+      const parts = [
+        `.\\.venv\\Scripts\\python.exe dataset_generation\\generate_audio.py`,
+        `--model-id ${model}`,
+      ];
+      if (fmt !== "mp3_44100_128") parts.push(`--output-format ${fmt}`);
+      if (!els.useCustomSettings.checked) {
+        parts.push(`--use-voice-defaults`);
+      } else {
+        parts.push(`--stability ${parseFloat(els.stability.value).toFixed(2)}`);
+        parts.push(`--similarity-boost ${parseFloat(els.similarity.value).toFixed(2)}`);
+        if (parseFloat(els.style.value) > 0) parts.push(`--style ${parseFloat(els.style.value).toFixed(2)}`);
+        if (parseFloat(els.speed.value) !== 1.0) parts.push(`--speed ${parseFloat(els.speed.value).toFixed(2)}`);
+      }
+      els.cliPreview.textContent = `# Test 3 lines first:\n${parts.join(" ")} --limit 3\n\n# Full 180-line dataset:\n${parts.join(" ")}`;
+    }
+
+    function setStatus(msg, kind = "ok") {
+      els.statusBox.textContent = msg;
+      els.statusBox.className = `status show ${kind}`;
+    }
+
+    // Parse .env file locally in browser (nothing uploaded anywhere)
+    els.envFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const content = await file.text();
+      let loaded = [];
+      for (const raw of content.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || line.startsWith("#") || !line.includes("=")) continue;
+        const idx = line.indexOf("=");
+        const key = line.slice(0, idx).trim();
+        const val = line.slice(idx + 1).trim().replace(/^['"]|['"]$/g, "");
+        if (key === "ELEVENLABS_API_KEY" && val && !val.includes("your_")) {
+          els.apiKey.value = val;
+          sessionStorage.setItem("el_test_api_key", val);
+          loaded.push("API Key");
+        } else if (key === "ELEVENLABS_VOICE_ID" && val && !val.includes("your_")) {
+          els.voiceId.value = val;
+          localStorage.setItem("el_test_voice_id", val);
+          loaded.push("Voice ID");
+        } else if (key === "ELEVENLABS_MODEL_ID" && val) {
+          const hasOpt = [...els.modelSelect.options].some(o => o.value === val);
+          if (hasOpt) {
+            els.modelSelect.value = val;
+            els.customModelId.style.display = "none";
+          } else {
+            els.modelSelect.value = "__custom__";
+            els.customModelId.value = val;
+            els.customModelId.style.display = "block";
+          }
+          localStorage.setItem("el_test_model_id", val);
+          loaded.push(`Model (${val})`);
+        }
+      }
+      e.target.value = "";
+      updateCharCounter();
+      setStatus(loaded.length ? `Loaded from ${file.name}: ${loaded.join(", ")}` : `No filled values found in ${file.name}.`, loaded.length ? "ok" : "warn");
+    });
+
+    // Load data/recording_script.txt into dropdown
+    els.scriptFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const content = await file.text();
+      const lines = content.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+      if (!lines.length) {
+        setStatus("No script lines found in selected file.", "warn");
+        return;
+      }
+      els.presetSelect.innerHTML = "";
+      const tinyOpt = document.createElement("option");
+      tinyOpt.value = "Indha photo-va paaru, super-aa irukku.";
+      tinyOpt.textContent = "[38 chars - Tiny credit-saver test] Indha photo-va paaru, super-aa irukku.";
+      els.presetSelect.appendChild(tinyOpt);
+
+      lines.forEach((line, i) => {
+        const opt = document.createElement("option");
+        opt.value = line;
+        const preview = line.length > 72 ? line.slice(0, 72) + "..." : line;
+        opt.textContent = `[Line ${String(i + 1).padStart(3, "0")} - ${line.length} chars] ${preview}`;
+        els.presetSelect.appendChild(opt);
+      });
+      e.target.value = "";
+      setStatus(`Loaded ${lines.length} lines from ${file.name} (0 credits used). Pick any line from the dropdown.`, "ok");
+    });
+
+    els.toggleKeyBtn.addEventListener("click", () => {
+      const hidden = els.apiKey.type === "password";
+      els.apiKey.type = hidden ? "text" : "password";
+      els.toggleKeyBtn.textContent = hidden ? "Hide" : "Show";
+    });
+
+    els.apiKey.addEventListener("input", () => sessionStorage.setItem("el_test_api_key", els.apiKey.value.trim()));
+    els.voiceId.addEventListener("input", () => {
+      localStorage.setItem("el_test_voice_id", els.voiceId.value.trim());
+      updateCharCounter();
+    });
+
+    els.modelSelect.addEventListener("change", () => {
+      const isCustom = els.modelSelect.value === "__custom__";
+      els.customModelId.style.display = isCustom ? "block" : "none";
+      localStorage.setItem("el_test_model_id", getActiveModelId());
+      updateCharCounter();
+    });
+    els.customModelId.addEventListener("input", () => {
+      localStorage.setItem("el_test_model_id", getActiveModelId());
+      updateCharCounter();
+    });
+    els.outputFormat.addEventListener("change", updateCharCounter);
+
+    els.useCustomSettings.addEventListener("change", () => {
+      const on = els.useCustomSettings.checked;
+      els.slidersBox.classList.toggle("hidden", !on);
+      els.settingsHint.textContent = on
+        ? "Sending custom voice_settings sliders in the API payload."
+        : "Using the default settings saved on your cloned voice in ElevenLabs (safest across v3/v4).";
+      updateCharCounter();
+    });
+
+    for (const [input, label] of [
+      [els.stability, els.valStability],
+      [els.similarity, els.valSimilarity],
+      [els.style, els.valStyle],
+      [els.speed, els.valSpeed],
+    ]) {
+      input.addEventListener("input", () => {
+        label.textContent = parseFloat(input.value).toFixed(2);
+        updateCharCounter();
+      });
+    }
+
+    document.querySelectorAll(".pill[data-stab]").forEach(pill => {
+      pill.addEventListener("click", () => {
+        els.stability.value = pill.dataset.stab;
+        els.valStability.textContent = parseFloat(pill.dataset.stab).toFixed(2);
+        updateCharCounter();
+      });
+    });
+
+    els.presetSelect.addEventListener("change", () => {
+      els.testText.value = els.presetSelect.value;
+      updateCharCounter();
+    });
+    els.testText.addEventListener("input", updateCharCounter);
+
+    // Convert decoded AudioBuffer to 24 kHz mono PCM16 WAV (same format as generate_audio.py / F5-TTS)
+    async function blobTo24kMonoWav(blob) {
+      const arrayBuf = await blob.arrayBuffer();
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        const decoded = await audioCtx.decodeAudioData(arrayBuf);
+        const targetSr = 24000;
+        const length = Math.ceil(decoded.duration * targetSr);
+        const offline = new OfflineAudioContext(1, length, targetSr);
+        const src = offline.createBufferSource();
+        src.buffer = decoded;
+        src.connect(offline.destination);
+        src.start(0);
+        const rendered = await offline.startRendering();
+        const samples = rendered.getChannelData(0);
+
+        const wavBuf = new ArrayBuffer(44 + samples.length * 2);
+        const view = new DataView(wavBuf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + samples.length * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, targetSr, true);
+        view.setUint32(28, targetSr * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, samples.length * 2, true);
+
+        let offset = 44;
+        for (let i = 0; i < samples.length; i++, offset += 2) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Blob([wavBuf], { type: "audio/wav" });
+      } finally {
+        audioCtx.close();
+      }
+    }
+
+    function renderTake(take) {
+      if (takeCounter === 1) els.takesList.innerHTML = "";
+      els.takesCount.textContent = `${takeCounter} take${takeCounter === 1 ? "" : "s"}`;
+
+      const item = document.createElement("div");
+      item.className = "take-item";
+
+      const settingsLabel = take.settings
+        ? `stab=${take.settings.stability.toFixed(2)}, sim=${take.settings.similarity_boost.toFixed(2)}, spd=${take.settings.speed.toFixed(2)}`
+        : "voice defaults";
+
+      const meta = document.createElement("div");
+      meta.className = "take-meta";
+      meta.innerHTML = `<span><strong>Take #${take.id}</strong> &middot; <code>${take.modelId}</code> &middot; ${settingsLabel}</span>
+                        <span>${take.chars} chars &middot; ${(take.ms / 1000).toFixed(2)}s</span>`;
+
+      const txt = document.createElement("div");
+      txt.className = "take-text";
+      txt.textContent = take.text;
+
+      const controls = document.createElement("div");
+      controls.className = "take-controls";
+
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.src = take.url;
+      take.audioEl = audio;
+
+      const dlMp3 = document.createElement("a");
+      dlMp3.className = "file-btn small";
+      dlMp3.href = take.url;
+      dlMp3.download = `test_take_${String(take.id).padStart(2, "0")}_${take.modelId}.mp3`;
+      dlMp3.textContent = "Save MP3";
+
+      const dlWavBtn = document.createElement("button");
+      dlWavBtn.type = "button";
+      dlWavBtn.className = "small";
+      dlWavBtn.textContent = "Save 24kHz WAV";
+      dlWavBtn.addEventListener("click", async () => {
+        dlWavBtn.disabled = true;
+        dlWavBtn.textContent = "Converting...";
+        try {
+          const wavBlob = await blobTo24kMonoWav(take.blob);
+          const url = URL.createObjectURL(wavBlob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `test_take_${String(take.id).padStart(2, "0")}_${take.modelId}_24k.wav`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        } catch (err) {
+          setStatus(`WAV conversion error: ${err.message}`, "err");
+        } finally {
+          dlWavBtn.disabled = false;
+          dlWavBtn.textContent = "Save 24kHz WAV";
+        }
+      });
+
+      controls.append(audio, dlMp3, dlWavBtn);
+      item.append(meta, txt, controls);
+      els.takesList.prepend(item);
+      audio.play().catch(() => {});
+    }
+
+    async function synthesize(forceNew = false) {
+      const apiKey = els.apiKey.value.trim();
+      const voiceId = els.voiceId.value.trim();
+      const modelId = getActiveModelId();
+      const format = els.outputFormat.value;
+      const text = els.testText.value.trim();
+
+      if (!apiKey) return setStatus("Enter your ElevenLabs API Key (or click 'Load .env file').", "err");
+      if (!voiceId || voiceId.includes("your_")) return setStatus("Enter your cloned Voice ID.", "err");
+      if (!modelId) return setStatus("Select or enter a Model ID.", "err");
+      if (!text) return setStatus("Enter a test sentence.", "err");
+
+      const sig = buildSignature();
+      if (!forceNew && takeCache.has(sig)) {
+        const cached = takeCache.get(sig);
+        setStatus(`Replaying cached Take #${cached.id} (0 credits used). Click 'Force New Take' if you want a new generation.`, "ok");
+        if (cached.audioEl) {
+          cached.audioEl.currentTime = 0;
+          cached.audioEl.play().catch(() => {});
+        }
+        return;
+      }
+
+      const settings = getVoiceSettings();
+      const payload = { text, model_id: modelId };
+      if (settings) payload.voice_settings = settings;
+
+      els.generateBtn.disabled = true;
+      els.forceNewBtn.disabled = true;
+      setStatus(`Calling ElevenLabs (${modelId}, ${text.length} chars)...`, "warn");
+      const t0 = performance.now();
+
+      try {
+        const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${encodeURIComponent(format)}`;
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: {
+            "xi-api-key": apiKey,
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!resp.ok) {
+          let errBody = await resp.text();
+          try { errBody = JSON.stringify(JSON.parse(errBody), null, 2); } catch {}
+          setStatus(`API Error (HTTP ${resp.status} — 0 credits charged):\n${errBody}`, "err");
+          return;
+        }
+
+        const blob = await resp.blob();
+        const ms = performance.now() - t0;
+        const headerCost = parseInt(resp.headers.get("character-cost") || resp.headers.get("x-character-count") || "", 10);
+        const billedChars = Number.isFinite(headerCost) ? headerCost : text.length;
+
+        sessionCharsSpent += billedChars;
+        els.sessionBadge.textContent = `Session spent: ${sessionCharsSpent.toLocaleString()} chars`;
+
+        takeCounter += 1;
+        const take = {
+          id: takeCounter,
+          modelId,
+          settings,
+          text,
+          chars: billedChars,
+          ms,
+          blob,
+          url: URL.createObjectURL(blob),
+        };
+        takeCache.set(sig, take);
+        renderTake(take);
+        updateCharCounter();
+        setStatus(`Success! Generated Take #${take.id} (${billedChars} chars billed in ${(ms / 1000).toFixed(2)}s).`, "ok");
+      } catch (err) {
+        setStatus(`Network / Fetch error (0 credits charged): ${err.message}`, "err");
+      } finally {
+        els.generateBtn.disabled = false;
+        els.forceNewBtn.disabled = false;
+      }
+    }
+
+    els.generateBtn.addEventListener("click", () => synthesize(false));
+    els.forceNewBtn.addEventListener("click", () => synthesize(true));
+
+    els.copyCmdBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(els.cliPreview.textContent);
+      const prev = els.copyCmdBtn.textContent;
+      els.copyCmdBtn.textContent = "Copied!";
+      setTimeout(() => (els.copyCmdBtn.textContent = prev), 1500);
+    });
+
+    restoreSaved();
+    updateCharCounter();
+  </script>
+</body>
+</html>

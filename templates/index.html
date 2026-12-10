@@ -7,7 +7,82 @@
 <main>
 
 <section class="card">
-  <h2>1. Record</h2>
+  <h2>1. ElevenLabs Studio (Preview &amp; Update Dataset)</h2>
+  <div class="grid">
+    <div>
+      <label for="elApiKey">API Key <span id="elKeyHint" class="tag"></span></label>
+      <input type="password" id="elApiKey" placeholder="Leave blank to use .env key, or paste sk_..." autocomplete="off">
+    </div>
+    <div>
+      <label for="elVoiceId">Cloned Voice ID</label>
+      <input type="text" id="elVoiceId" placeholder="e.g. i7MX9EPEy1X4Xd6jBqEA">
+    </div>
+    <div>
+      <label for="elModelId">Model ID</label>
+      <select id="elModelId">
+        <option value="eleven_v4">eleven_v4 (Eleven v4)</option>
+        <option value="eleven_v4_turbo">eleven_v4_turbo (Eleven v4 Turbo)</option>
+        <option value="eleven_v3">eleven_v3 (Eleven v3)</option>
+        <option value="eleven_multilingual_v2">eleven_multilingual_v2</option>
+        <option value="eleven_flash_v2_5">eleven_flash_v2_5 (50% cheaper)</option>
+      </select>
+    </div>
+    <div>
+      <label for="elFormat">Output Format</label>
+      <select id="elFormat">
+        <option value="mp3_44100_128">mp3_44100_128 (Default)</option>
+        <option value="mp3_44100_192">mp3_44100_192 (Creator+)</option>
+        <option value="pcm_24000">pcm_24000 (Pro+)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <label class="inline"><input type="checkbox" id="elCustomSettings"> Override Voice Settings (Stability / Similarity / Style / Speed)</label>
+  </div>
+  <div id="elSliders" class="sliders" hidden>
+    <div class="grid">
+      <div>
+        <label>Stability: <strong id="elValStab">0.50</strong></label>
+        <input type="range" id="elStab" min="0" max="1" step="0.05" value="0.50">
+      </div>
+      <div>
+        <label>Similarity Boost: <strong id="elValSim">0.75</strong></label>
+        <input type="range" id="elSim" min="0" max="1" step="0.05" value="0.75">
+      </div>
+      <div>
+        <label>Style Exaggeration: <strong id="elValStyle">0.00</strong></label>
+        <input type="range" id="elStyle" min="0" max="1" step="0.05" value="0.00">
+      </div>
+      <div>
+        <label>Speed: <strong id="elValSpeed">1.00</strong></label>
+        <input type="range" id="elSpeed" min="0.7" max="1.2" step="0.05" value="1.00">
+      </div>
+    </div>
+  </div>
+
+  <label for="elLineSelect">Select script line to test <span id="elCharBadge" class="badge">0 chars</span></label>
+  <select id="elLineSelect"></select>
+  <textarea id="elText" rows="3" style="margin-top:8px;" placeholder="Select a line above or type/edit text to test..."></textarea>
+
+  <div class="row">
+    <button id="elPreviewBtn" class="primary">Convert &amp; Play Preview</button>
+    <span id="elPreviewMsg" class="msg"></span>
+  </div>
+
+  <div id="elOutputBox" hidden>
+    <audio id="elAudio" controls style="width:100%;margin-top:8px;"></audio>
+    <div class="row">
+      <button id="elBatchBtn" class="ok">Generate Full Dataset with These Settings</button>
+      <label class="inline"><input type="checkbox" id="elOverwrite"> Overwrite existing clips</label>
+      <span id="elBatchInfo" class="hint"></span>
+    </div>
+    <div class="row"><span id="elBatchMsg" class="msg"></span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>2. Record (Optional Mic)</h2>
   <div class="row">
     <button id="prevS" class="ghost">&larr;</button>
     <div id="scriptLine" class="scriptline">Pick a sentence from your script, or type your own below.</div>
