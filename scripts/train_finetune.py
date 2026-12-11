@@ -34,7 +34,7 @@ from prepare_audio import clean_audio_file
 
 
 MIN_DURATION_SEC = 2.5
-MAX_DURATION_SEC = 15.0
+MAX_DURATION_SEC = 16.0
 TAMIL_SCRIPT_RE = re.compile(r"[\u0B80-\u0BFF]")
 
 

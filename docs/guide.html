@@ -1,69 +1,188 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Thanglish Voice Cloning - Step by Step</title>
-<style>
-body{font-family:system-ui,Segoe UI,sans-serif;background:#0f1720;color:#e6edf3;max-width:860px;margin:0 auto;padding:24px;line-height:1.6}
-h1{margin-bottom:4px}.sub{color:#8b98a5;margin-bottom:24px}
-.step{background:#18222d;border-left:5px solid #3b82f6;border-radius:8px;padding:16px 20px;margin:18px 0}
-.step h2{margin:0 0 8px;font-size:1.2rem}.num{background:#3b82f6;color:#fff;border-radius:50%;display:inline-block;width:28px;height:28px;text-align:center;margin-right:8px}
-pre{background:#0a0f15;padding:12px;border-radius:6px;overflow-x:auto;color:#9ae6b4}
-code{background:#0a0f15;padding:1px 5px;border-radius:4px;color:#9ae6b4}
-.tip{background:#2a2410;border-left:4px solid #eab308;padding:8px 12px;border-radius:6px;margin-top:8px}
-label{display:block;margin:4px 0;cursor:pointer}
-.opt{border-left-color:#a855f7}
-</style></head><body>
-<h1>Thanglish Voice Cloning Guide</h1>
-<div class="sub">Folder: <code>d:\voice\result</code> &mdash; tick each step as you finish it.</div>
+<html lang="en">
 
-<div class="step"><h2><span class="num">1</span>Install requirements</h2>
-<pre>cd d:\voice\result
-pip install -r requirements.txt</pre>
-<div class="tip">Python 3.10+ needed. If IndicF5 gives a 401 error, accept terms at huggingface.co/ai4bharat/IndicF5 and run <code>huggingface-cli login</code>.</div>
-<label><input type="checkbox"> Done</label></div>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Thanglish Voice Cloning - Step by Step</title>
+    <style>
+        body {
+            font-family: system-ui, Segoe UI, sans-serif;
+            background: #0f1720;
+            color: #e6edf3;
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 24px;
+            line-height: 1.6
+        }
 
-<div class="step opt"><h2><span class="num">A</span>Quick path: zero-shot test (10 seconds of voice)</h2>
-<p><b>A1.</b> Record 8&ndash;12 seconds of your voice in a quiet room (any recorder), save as <code>raw_ref.wav</code>.</p>
-<p><b>A2.</b> Clean it:</p>
-<pre>python scripts/prepare_audio.py raw_ref.wav clean_ref.wav</pre>
-<p><b>A3.</b> Generate voiceover (<code>--ref-text</code> must be exactly what you said in the reference; use Tamil script for Tamil words, English for English words):</p>
-<pre>python scripts/generate_voice.py --ref-audio clean_ref.wav --ref-text "your exact reference sentence" --text "your reel script. [pause 0.4s] next line." --out out/reel_voice.wav</pre>
-<div class="tip">A GPU (Google Colab / Kaggle) is much faster than CPU.</div>
-<label><input type="checkbox"> Done</label></div>
+        h1 {
+            margin-bottom: 4px
+        }
 
-<div class="step"><h2><span class="num">2</span>Best quality: record your dataset</h2>
-<pre>pip install sounddevice soundfile numpy
-python scripts/record_dataset.py --list-devices
-python scripts/record_dataset.py --device &lt;mic index&gt;</pre>
-<ul>
-<li><b>Enter</b> = start/stop recording; then <b>Enter</b> keep, <b>p</b> play, <b>r</b> redo, <b>q</b> quit. <b>s</b> skips a sentence.</li>
-<li>Goal: 150&ndash;300 clips (20&ndash;45 min), each 3&ndash;14 s.</li>
-<li>Same mic, room, ~15 cm distance, calm storytelling tone. Read exactly what is shown.</li>
-<li>You can stop and resume anytime.</li>
-</ul>
-<p>Output: <code>raw_dataset/raw_wavs/*.wav</code> and <code>raw_dataset/transcripts.txt</code></p>
-<label><input type="checkbox"> Done</label></div>
+        .sub {
+            color: #8b98a5;
+            margin-bottom: 24px
+        }
 
-<div class="step"><h2><span class="num">3</span>Clean &amp; build training dataset</h2>
-<pre>python scripts/train_finetune.py --raw-wavs raw_dataset/raw_wavs --transcripts raw_dataset/transcripts.txt --out dataset_f5</pre>
-<p>Check the summary: valid clips, skipped clips, total minutes. Fix any skipped lines (Tamil script is not allowed in transcripts &mdash; use romanized Thanglish).</p>
-<label><input type="checkbox"> Done</label></div>
+        .step {
+            background: #18222d;
+            border-left: 5px solid #3b82f6;
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin: 18px 0
+        }
 
-<div class="step"><h2><span class="num">4</span>Fine-tune on Google Colab</h2>
-<ol>
-<li>Open <code>notebooks/train_f5_colab.ipynb</code> in Google Colab; choose Runtime &rarr; T4 GPU.</li>
-<li>Use a <b>fresh</b> runtime (IndicF5 and F5-TTS conflict: both are named <code>f5_tts</code>).</li>
-<li>Upload the <code>dataset_f5</code> folder.</li>
-<li>Run the cells in order; follow the steps printed by <code>train_finetune.py</code>.</li>
-<li>Compare sample outputs of checkpoints with your real recordings and pick the best.</li>
-</ol>
-<label><input type="checkbox"> Done</label></div>
+        .step h2 {
+            margin: 0 0 8px;
+            font-size: 1.2rem
+        }
 
-<div class="step"><h2><span class="num">5</span>Generate your reel voiceover</h2>
-<ol>
-<li>Write the script in the style from <code>docs/skill.txt</code>: 30 s, ~75 words, calm storyteller, ends with "save this for your next trip".</li>
-<li>Use <code>[pause 0.4s]</code> tags for pauses.</li>
-<li>Generate with your fine-tuned checkpoint (Colab, F5-TTS inference), or use <code>generate_voice.py</code> for the zero-shot route.</li>
-<li>Output is 24 kHz WAV at -16 LUFS, ready to drop into your reel editor.</li>
-</ol>
-<label><input type="checkbox"> Done</label></div>
-</body></html>
+        .num {
+            background: #3b82f6;
+            color: #fff;
+            border-radius: 50%;
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            text-align: center;
+            margin-right: 8px
+        }
+
+        pre {
+            background: #0a0f15;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+            color: #9ae6b4
+        }
+
+        code {
+            background: #0a0f15;
+            padding: 1px 5px;
+            border-radius: 4px;
+            color: #9ae6b4
+        }
+
+        .tip {
+            background: #2a2410;
+            border-left: 4px solid #eab308;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-top: 8px
+        }
+
+        label {
+            display: block;
+            margin: 4px 0;
+            cursor: pointer
+        }
+
+        .opt {
+            border-left-color: #a855f7
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Thanglish Voice Cloning Guide</h1>
+    <div class="sub">Folder: <code>d:\voice\result</code> &mdash; tick each step as you finish it.</div>
+
+    <div class="step">
+        <h2><span class="num">1</span>Install requirements</h2>
+        <pre>cd d:\voice\result
+        .\.venv\Scripts\Activate.ps1
+        pip install -r requirements.txt
+        pip install requests</pre>
+        <div class="tip">Python 3.10+ needed. If IndicF5 gives a 401 error, accept terms at
+            <code>huggingface.co/ai4bharat/IndicF5</code> and run <code>huggingface-cli login</code>. For ElevenLabs,
+            copy <code>dataset_generation/.env.example</code> to <code>dataset_generation/.env</code> and set your own
+            API key and Voice ID.</div>
+        <label><input type="checkbox"> Done</label>
+    </div>
+
+        <div class="step">
+            <h2><span class="num">2</span>Build, clean &amp; export dataset (Voice Studio Web App)</h2>
+            <pre>python app.py</pre>
+            <p>Open <code>http://127.0.0.1:5000</code> in your browser:</p>
+            <ul>
+                <li><b>Option A &mdash; ElevenLabs Studio:</b> Test lines with <b>Convert &amp; Play Preview</b>, then
+                    click <b>Generate Full Dataset with These Settings</b> to synthesize
+                    <code>data/recording_script.txt</code>.</li>
+                <li><b>Option B &mdash; Record (Optional Mic):</b> Record clips in the browser and click <b>Save
+                        clip</b>.</li>
+                <li><b>Clean:</b> Click <b>Clean all clips</b> (trims silence, denoises, and normalizes to 24 kHz mono
+                    WAV).</li>
+                <li><b>Export:</b> Click <b>Export dataset_f5.zip</b> (validates <b>2.5&ndash;16 s</b> clips and
+                    romanized Thanglish text with no Tamil script &rarr; writes
+                    <code>webapp_data/dataset_f5.zip</code>).</li>
+            </ul>
+        <label><input type="checkbox"> Done</label>
+    </div>
+
+    <div class="step opt">
+        <h2><span class="num">A</span>Optional CLI path (without the web app)</h2>
+        <p><b>ElevenLabs batch CLI:</b></p>
+        <pre>python dataset_generation/generate_audio.py --dry-run
+python dataset_generation/generate_audio.py</pre>
+        <p><b>Local mic recording &amp; dataset builder (2.5&ndash;16 s clips):</b></p>
+        <pre>python scripts/record_dataset.py --list-devices
+python scripts/record_dataset.py --device &lt;mic index&gt;
+python scripts/train_finetune.py --raw-wavs raw_dataset/raw_wavs --transcripts raw_dataset/transcripts.txt --out dataset_f5</pre>
+        <label><input type="checkbox"> Done</label>
+    </div>
+
+    <div class="step">
+        <h2><span class="num">3</span>Fine-tune on Google Colab (T4 GPU)</h2>
+        <ol>
+            <li>Upload <code>webapp_data/dataset_f5.zip</code> to Google Drive at
+                <code>MyDrive/tts/dataset_f5.zip</code>.</li>
+            <li>Open <code>notebooks/train_f5_colab.ipynb</code> either in Colab web (<b>Runtime &rarr; Change runtime
+                    type &rarr; T4 GPU</b>) or in the VS Code Colab extension (<b>Select Kernel &rarr; Select Another
+                    Kernel... &rarr; Colab &rarr; New Colab Server &rarr; GPU &rarr; T4</b>).</li>
+            <li>Run <b>Cells 1&ndash;5</b> in order. Cell 5 streams live logs, syncs <code>model_last.pt</code> to
+                <code>MyDrive/tts/ckpts/{RUN_NAME}/</code>, and resumes automatically if disconnected when
+                <code>RESUME_FROM_DRIVE = True</code>.</li>
+            <li>Run <b>Cell 6</b> to listen to <b>REAL</b> vs. <b>GENERATED</b> samples and verify the voice match.</li>
+            <li>Run <b>Cell 7</b> to save a versioned self-contained bundle (<code>model_last.pt</code>,
+                <code>vocab.txt</code>, <code>ref.wav</code>, <code>ref.txt</code>) to
+                <code>MyDrive/tts/models/{RUN_NAME}/</code>.</li>
+        </ol>
+        <div class="tip">Always keep upstream <code>F5-TTS</code> separate from your IndicF5 <code>.venv</code> &mdash;
+            both packages install under the name <code>f5_tts</code>.</div>
+        <label><input type="checkbox"> Done</label>
+    </div>
+
+    <div class="step">
+        <h2><span class="num">4</span>Generate your reel voiceovers</h2>
+        <ol>
+            <li>Write your script following <code>docs/skill.txt</code> (around 30 s, ~75 words, calm storyteller tone).
+            </li>
+            <li><b>On Colab (recommended):</b> Run <b>Cell 8</b> to generate your WAV and save it to
+                <code>MyDrive/tts/outputs/</code>. In future sessions, only <b>Cells 1, 2, and 8</b> are needed (no
+                re-training).</li>
+            <li><b>Locally on your PC (optional):</b> Download the Drive model bundle and install upstream
+                <code>f5-tts</code> + CUDA PyTorch in a separate venv (e.g., <code>.venv_f5</code>), then run
+                <code>f5-tts_infer-cli</code> pointing <code>--ckpt_file</code> and <code>--vocab_file</code> to your
+                saved <code>model_last.pt</code> and <code>vocab.txt</code>. Keep <code>models/</code> and
+                <code>*.pt</code> out of Git.</li>
+            <li>If using the zero-shot IndicF5 route (<code>scripts/generate_voice.py</code>), you can insert
+                <code>[pause 0.4s]</code> tags for pauses; output is 24 kHz WAV at -16 LUFS.</li>
+        </ol>
+        <label><input type="checkbox"> Done</label>
+    </div>
+
+    <div class="step opt">
+        <h2><span class="num">B</span>Quick path: zero-shot IndicF5 test (10 seconds of voice)</h2>
+        <p><b>B1.</b> Record 8&ndash;12 seconds of your voice in a quiet room and save as <code>raw_ref.wav</code>.</p>
+        <p><b>B2.</b> Clean it:</p>
+        <pre>python scripts/prepare_audio.py raw_ref.wav clean_ref.wav</pre>
+        <p><b>B3.</b> Generate voiceover (<code>--ref-text</code> must match what you said; use Tamil script for Tamil
+            words, English for English words):</p>
+        <pre>python scripts/generate_voice.py --ref-audio clean_ref.wav --ref-text "your exact reference sentence" --text "your reel script. [pause 0.4s] next line." --out out/reel_voice.wav</pre>
+        <div class="tip">A GPU (Google Colab / Kaggle) is much faster than CPU.</div>
+        <label><input type="checkbox"> Done</label>
+    </div>
+</body>
+
+</html>

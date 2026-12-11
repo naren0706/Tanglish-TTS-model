@@ -187,8 +187,8 @@ def api_export():
             skipped.append(f"{p.name}: no transcript")
         elif re.search(r"[\u0B80-\u0BFF]", text):
             skipped.append(f"{p.name}: Tamil script (use romanized Thanglish)")
-        elif not 2.5 <= dur <= 15.0:
-            skipped.append(f"{p.name}: {dur:.1f}s (needs 2.5-15s)")
+        elif not 2.5 <= dur <= 16.0:
+            skipped.append(f"{p.name}: {dur:.1f}s (needs 2.5-16s)")
         else:
             rows.append((p, text, dur))
     if not rows:
